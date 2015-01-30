@@ -2,8 +2,6 @@
 
 This document provides a detailed description of the key [data structures](#data-structures) and [mechanisms](#mechanics) employed by ComposerJs, and the [performance implications](#performance-implications) of those design decisions.
 
-**TODO**: node-lists & externally-defined-nodes (need a better name for these).
-
 
 ## Data Structures
 
@@ -206,11 +204,27 @@ The `current` and `modified` maps given to the handler correlate to `current` an
 After the handler has executed, the foreign _property-specifiers_ within `handler-instance.foreignOutputProperties` need to be run, and if any of the output-properties are multiplexed (as denoted by `node.multiplexedProperty`), then these need to be copied into the _multiplexed-map_. Copying of multiplexed properties into the _multiplexed-map_ also needs to occur for foreign properties too.
 
 
+### Optional Nodes
+
+Optional nodes are nodes that are added to and removed from `model.nodes` as `create()` and `dispose()` are invoked. Creating an optional node that contains externally defined child nodes (created using `defineAs()`) will also cause new _nodes_ to be created, but not initially added to `model.nodes`.
+
+This is done by having any new _nodes_ share the definitions of `node.handlerSpecifiers`, `node.handlerPropNames` and `node.multiplexedProperty` with it's template node, only creating unique definitions for `node.current` and `node.modified`.
+
+
+### Node Lists
+
+_handler-instances_ that are attached to node-lists will either be:
+
+  1. Invoked once per item in the node-list (if the handler **does not have** any list-type output-properties).
+  1. Invoked once where `output`, `current` and `modified` are lists of maps (if the handler **does have** any list-type output-properties).
+
+
 ## Performance Implications
 
 The performance implications of needing to make available all properties within per-handler maps is that:
 
-  1. Input properties all need to be copied into a map before the handler can process them.
-  1. Multiplexed output properties need to be copied into a _multiplexed-map_, but this actually offers us a chance to error if two handlers attempt to provide the same property for the same node.
-  1. Foreign output properties need to be copied from the `output` map to the _foreign-map_ held by the foreign node.
+  1. Input-properties all need to be copied into a map before the handler can process them.
+  1. Multiplexed output-properties need to be copied into a _multiplexed-map_, but this actually offers us a chance to error if two handlers attempt to provide the same property for the same node.
+  1. Foreign output-properties need to be copied from the `output` map to the _foreign-map_ held by the foreign node.
+  1. List-style output-properties require arrays to be created containing `output`, `current` and `modified`.
   1. Getting and setting properties requires double de-referencing.
