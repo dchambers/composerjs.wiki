@@ -82,7 +82,7 @@ Node.prototype.set = function(prop, value) {
 
 Notice here how we _get_ from `current` but _set_ to `modified`.
 
-We reserve two special sub-maps known as the _foreign-map_ and the _multiplexed-map_ within `node.current` and `node.modified`. These exist for properties that are set by handlers on remote nodes, and for properties that are co-operatively set by more than one handler.
+We reserve three special sub-maps known as the _define-map_, the _foreign-map_ and the _multiplexed-map_ within `node.current` and `node.modified`. These exist for properties that are set using `define()`, that are set by handlers on remote nodes, and for properties that are co-operatively set by more than one handler.
 
 
 ### Model
