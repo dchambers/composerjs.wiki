@@ -2,6 +2,8 @@
 
 This document provides a detailed description of the key [data structures](#data-structures) and [mechanisms](#mechanics) employed by ComposerJs, and the [performance implications](#performance-implications) of those design decisions.
 
+**TODO**: consider what changes need to be made to support node specialization.
+
 
 ## Data Structures
 
