@@ -82,7 +82,9 @@ Node.prototype.set = function(prop, value) {
 
 Notice here how we _get_ from `current` but _set_ to `modified`.
 
-We reserve three special sub-maps known as the _define-map_, the _foreign-map_ and the _multiplexed-map_ within `node.current` and `node.modified`. These exist for properties that are set using `define()`, that are set by handlers on remote nodes, and for properties that are co-operatively set by more than one handler.
+We reserve two special sub-maps known as the _define-map_ and the _multiplexed-map_ within `node.current` and `node.modified`. These exist for properties that are set using `define()`, and for properties that are co-operatively set by more than one handler.
+
+If there are foreign handlers responsible for deriving properties for a node, this is supported by using double de-referencing to point to a foreign handler's `current` and `modified` maps. In such cases, `handlerPropNames`, `current` and `modified` will end up containing entries that for handlers that aren't described in `handlerSpecifiers`.
 
 
 ### Model
@@ -111,7 +113,6 @@ _handler-instance_ therefore has the following data structure:
 handler-instance {
   handler: handler;
   inputProperties: [property-specifier];
-  foreignOutputProperties: [property-specifier];
   dependentHandlers: [handler-instance];
 }
 ```
@@ -136,7 +137,7 @@ Model.prototype._processHandlers() {
 
 ### Property Specifiers
 
-The _property-specifiers_ are used to efficiently allow input-properties to be copied into a handlers `input` map, and foreign output-properites to be copied from a handlers `output` map. They have the following data structure:
+The _property-specifiers_ are used to efficiently allow input-properties to be copied into a handlers `input` map. They have the following data structure:
 
 ```
 property-specifier {
@@ -173,12 +174,11 @@ into a single list on _handler-instances_, having the form:
 handler-instance {
   handler: handler;
   inputProperties: [property-specifier];
-  foreignOutputProperties: [property-specifier];
   dependentHandlers: [handler-instance];
 }
 ```
 
-The main work here is converting `inputs` to `inputProperties` and partially converting `outputs` to `foreignOutputProperties` using the `props().resolve()` method, and converting `outputs` to `dependentHandlers` by determining the set of handlers that depend on any of the properties produced by the handler being converted.
+The main work here is converting `inputs` to `inputProperties` using the `props().resolve()` method, and converting `outputs` to `dependentHandlers` by determining the set of handlers that depend on any of the properties produced by the handler being converted.
 
 Given this `handlerInstances` list, we can create an ordered list on `model.handlerInstances` using the following piece of code:
 
@@ -201,7 +201,7 @@ while(handlerInstances.length > 0)  {
 
 The `current` and `modified` maps given to the handler correlate to `current` and `modified` within our _node_ data structure, whereas the `output` map created by the handler becomes the `current` map after the handler has been run. The `input` map, on the other hand, is a temporary map created solely for the handler, using the _property-specifiers_ within `handler-instance.inputProperties`.
 
-After the handler has executed, the foreign _property-specifiers_ within `handler-instance.foreignOutputProperties` need to be run, and if any of the output-properties are multiplexed (as denoted by `node.multiplexedProperty`), then these need to be copied into the _multiplexed-map_. Copying of multiplexed properties into the _multiplexed-map_ also needs to occur for foreign properties too.
+After the handler has executed, if any of the output-properties are multiplexed (as denoted by `node.multiplexedProperty`), then these need to be copied into the _multiplexed-map_. Handlers that are writing properties belonging to foreign nodes will need to write any multiplexed properties into the _multiplexed-map_ on that foreign node.
 
 
 ### Optional Nodes
@@ -225,6 +225,5 @@ The performance implications of needing to make available all properties within 
 
   1. Input-properties all need to be copied into a map before the handler can process them.
   1. Multiplexed output-properties need to be copied into a _multiplexed-map_, but this actually offers us a chance to error if two handlers attempt to provide the same property for the same node.
-  1. Foreign output-properties need to be copied from the `output` map to the _foreign-map_ held by the foreign node.
   1. List-style output-properties require arrays to be created containing `output`, `current` and `modified`.
   1. Getting and setting properties requires double de-referencing.
