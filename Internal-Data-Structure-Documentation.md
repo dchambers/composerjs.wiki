@@ -2,8 +2,6 @@
 
 This document provides a detailed description of the key [data structures](#data-structures) and [mechanisms](#mechanics) employed by ComposerJs, and the [performance implications](#performance-implications) of those design decisions.
 
-**TODO**: consider what changes need to be made to support node specialization.
-
 
 ## Data Structures
 
@@ -21,11 +19,12 @@ where `output`, `current` and `modified` contain properties that the handler is 
 
 ### Handler Specifiers
 
-At the point a handler is registered on a node, a _handler-specifier_ is created that includes two lists of _relative-property-specifiers_ describing the inputs and outputs for the handler, and how they will be mapped to the node they are being registered on:
+At the point a handler is registered on a node, a _handler-specifier_ is created that includes two lists of _relative-property-specifiers_ describing the inputs and outputs for the handler and how they will be mapped to the node they are being registered on, and a node-type if the handler is a specialized handler:
 
 ```
 handler-specifier {
   handler: handler;
+  nodeType: string;
   inputs: [relative-property-specifier];
   outputs: [relative-property-specifier];
 }
@@ -50,12 +49,13 @@ relative-property-specifier {
 
 Each node, whether it be the root node, an optional node or a node-list, contains a number of handlers and a set of properties. To avoid having to copy data into and out of every pending handler, the `output`, `current` and `modified` maps associated with each handler act as the primary storage for the node. This requires that each property is doubly de-referenced each time `get()` or `set()` are invoked; once to find the map for a particular handler, and once more to find the property itself.
 
-Since the model's name for the property may be different to the handler's name, the handler's name must be determined before the property can be retrieved. Finally, the list of multiplexed is also defined by the node.
+Since the model's name for the property may be different to the handler's name, the handler's name must be determined before the property can be retrieved. Since specialized handlers will only run if node is of the correct type, this type must be available. Finally, the list of multiplexed is also defined by the node.
 
 Nodes, therefore, have the following data structure:
 
 ```
 node {
+  nodeType: string;
   handlerSpecifiers: [handler-specifier];
   handlerPropNames: {prop-name:string -> handler-prop-name:string};
   multiplexedProperty: {prop-name:string -> boolean};
@@ -107,7 +107,7 @@ model {
 
 _handler-instances_ are ordered within a list such that, if each handler is run in sequence, the properties throughout the model will be in a coherent state. Since not all handlers will need to be re-run each time, an initial set of handlers is determined using `set()` invocations, and any dependent _handler-instances_ are added to the pending list of handlers to be processed.
 
-Each _handler-instance_'s input-properties are stored as _property-specifiers_, being derived from the _relative-property-specifiers_ stored on the corresponding _handler-specifier_ using the `props().resolve()` method.
+Each _handler-instance_'s input-properties are stored as _property-specifiers_, being derived from the _relative-property-specifiers_ stored on the corresponding _handler-specifier_ using the `props().resolve()` method. Finally, specialized handlers only run when paired with the right node type.
 
 _handler-instance_ therefore has the following data structure:
 
@@ -115,6 +115,7 @@ _handler-instance_ therefore has the following data structure:
 handler-instance {
   handler: handler;
   node: node;
+  nodeType: string;
   inputProperties: [property-specifier];
   dependentHandlers: [handler-instance];
 }
@@ -129,8 +130,11 @@ Model.prototype._processHandlers() {
   for(var handlerInstance of this.handlerInstances) {
     if(handler.id in pendingHandlers) {
       for(var i of (handlerInstance.node.nodes || [undefined])) {
-        handlerInstance.handler(handlerInstance.in(i), handlerInstance.out(i), handlerInstance.current);
-        pendingHandlers.merge(handlerInstance.dependentHandlers);
+        if(!handlerInstance.nodeType || (handlerInstance.nodeType == handlerInstance.node.nodeType)) {
+          handlerInstance.handler(handlerInstance.in(i),
+            handlerInstance.out(i), handlerInstance.current);
+          pendingHandlers.merge(handlerInstance.dependentHandlers);
+        }
       }
     }
   }
@@ -166,6 +170,7 @@ This works by converting the various _handler-specifier_ objects, having the for
 ```
 handler-specifier {
   handler: handler;
+  nodeType: string;
   inputs: [relative-property-specifier];
   outputs: [relative-property-specifier];
 }
@@ -176,6 +181,7 @@ into a single list on _handler-instances_, having the form:
 ```
 handler-instance {
   handler: handler;
+  nodeType: string;
   inputProperties: [property-specifier];
   dependentHandlers: [handler-instance];
 }
@@ -198,6 +204,8 @@ while(handlerInstances.length > 0)  {
   }
 }
 ```
+
+When converting _handler-specifiers_ to _handler-instances_, if the node is a regular node rather than a a node-list, and the `nodeType` of the handler doesn't match the `nodeType` of the node, then the handler should be omitted.
 
 
 ### Handler / Node Interaction
