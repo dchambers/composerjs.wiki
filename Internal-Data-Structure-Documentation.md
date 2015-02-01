@@ -114,6 +114,7 @@ _handler-instance_ therefore has the following data structure:
 ```
 handler-instance {
   handler: handler;
+  node: node;
   inputProperties: [property-specifier];
   dependentHandlers: [handler-instance];
 }
@@ -125,11 +126,11 @@ enabling a simple handler processing loop that looks like this:
 Model.prototype._processHandlers() {
   var pendingHandlers = this._getPendingHandlers();
 
-  for(var handler of this.handlerInstances) {
+  for(var handlerInstance of this.handlerInstances) {
     if(handler.id in pendingHandlers) {
-      for(var i of (handler.indicies || [undefined])) {
-        handler.func(handler.in(i), handler.out(i), handler.current);
-        pendingHandlers.merge(handler.dependentHandlers);
+      for(var i of (handlerInstance.node.nodes || [undefined])) {
+        handlerInstance.handler(handlerInstance.in(i), handlerInstance.out(i), handlerInstance.current);
+        pendingHandlers.merge(handlerInstance.dependentHandlers);
       }
     }
   }
