@@ -15,7 +15,7 @@ function summationHandler(input, output, current, modified) {
 }
 ```
 
-where `output`, `current` and `modified` contain properties that the handler is solely responsible for creating (except where multiplexing is used), and where `input` contains properties derived by other handlers or provided via `set()`.
+where `output`, `current` and `modified` contain properties that the handler is solely responsible for creating, and where `input` contains properties derived by other handlers or provided via `set()`.
 
 ### Handler Specifiers
 
@@ -49,7 +49,7 @@ relative-property-specifier {
 
 Each node, whether it be the root node, an optional node or a node-list, contains a number of handlers and a set of properties. To avoid having to copy data into and out of every pending handler, the `output`, `current` and `modified` maps associated with each handler act as the primary storage for the node. This requires that each property is doubly de-referenced each time `get()` or `set()` are invoked; once to find the map for a particular handler, and once more to find the property itself.
 
-Since the model's name for the property may be different to the handler's name, the handler's name must be determined before the property can be retrieved. Since specialized handlers will only run if node is of the correct type, this type must be available. Finally, the list of multiplexed is also defined by the node.
+Since the model's name for the property may be different to the handler's name, the handler's name must be determined before the property can be retrieved. Since specialized handlers will only run if node is of the correct type, this type must be available.
 
 Nodes, therefore, have the following data structure:
 
@@ -58,7 +58,6 @@ node {
   nodeType: string;
   handlerSpecifiers: [handler-specifier];
   handlerPropNames: {prop-name:string -> handler-prop-name:string};
-  multiplexedProperty: {prop-name:string -> boolean};
   current: {handler-prop-name:string -> {handler-prop-name:string -> variant}};
   modified: {handler-prop-name:string -> {handler-prop-name:string -> variant}};
 }
@@ -84,7 +83,7 @@ Node.prototype.set = function(prop, value) {
 
 Notice here how we _get_ from `current` but _set_ to `modified`.
 
-We reserve two special sub-maps known as the _define-map_ and the _multiplexed-map_ within `node.current` and `node.modified`. These exist for properties that are set using `define()`, and for properties that are co-operatively set by more than one handler.
+We reserve a special sub-map known as the _define-map_ within `node.current` and `node.modified`. This exists for properties that were defined using `define()`.
 
 If there are foreign handlers responsible for deriving properties for a node, this is supported by using double de-referencing to point to a foreign handler's `current` and `modified` maps. In such cases, `handlerPropNames`, `current` and `modified` will end up containing entries that for handlers that aren't described in `handlerSpecifiers`.
 
@@ -212,14 +211,12 @@ When converting _handler-specifiers_ to _handler-instances_, if the node is a re
 
 The `current` and `modified` maps given to the handler correlate to `current` and `modified` within our _node_ data structure, whereas the `output` map created by the handler becomes the `current` map after the handler has been run. The `input` map, on the other hand, is a temporary map created solely for the handler, using the _property-specifiers_ within `handler-instance.inputProperties`.
 
-After the handler has executed, if any of the output-properties are multiplexed (as denoted by `node.multiplexedProperty`), then these need to be copied into the _multiplexed-map_. Handlers that are writing properties belonging to foreign nodes will need to write any multiplexed properties into the _multiplexed-map_ on that foreign node.
 
+### Nodes
 
-### Optional Nodes
+Model nodes are nodes that are added to and removed from `model.nodes` as `create()` and `dispose()` are invoked. Self referential nodes (created using `defineAs()`) will also cause new _nodes_ to be created, but not initially added to `model.nodes` since they will have been created using `addDisabledNode()`.
 
-Optional nodes are nodes that are added to and removed from `model.nodes` as `create()` and `dispose()` are invoked. Creating an optional node that contains externally defined child nodes (created using `defineAs()`) will also cause new _nodes_ to be created, but not initially added to `model.nodes`.
-
-This is done by having any new _nodes_ share the definitions of `node.handlerSpecifiers`, `node.handlerPropNames` and `node.multiplexedProperty` with it's template node, only creating unique definitions for `node.current` and `node.modified`.
+This is done by having any new _nodes_ share the definitions of `node.handlerSpecifiers` and `node.handlerPropNames` with it's template node, only creating unique definitions for `node.current` and `node.modified`.
 
 
 ### Node Lists
@@ -235,6 +232,5 @@ _handler-instances_ that are attached to node-lists will either be:
 The performance implications of needing to make available all properties within per-handler maps is that:
 
   1. Input-properties all need to be copied into a map before the handler can process them.
-  1. Multiplexed output-properties need to be copied into a _multiplexed-map_, but this actually offers us a chance to error if two handlers attempt to provide the same property for the same node.
   1. List-style output-properties require arrays to be created containing `output`, `current` and `modified`.
   1. Getting and setting properties requires double de-referencing.
